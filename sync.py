@@ -1,4 +1,4 @@
-"""Check the watchlist's Coles prices and post changes to a Discord channel.
+"""Check the watchlist's Coles prices and post good deals to a Discord channel.
 
     python sync.py                  check now
     python sync.py add "tim tams"   search Coles and add a product to the watchlist
@@ -11,10 +11,11 @@
 The last snapshot is kept in output/coles_prices.json. It is only replaced once
 any alert has been delivered, so a failed run is picked up by the next one.
 
-output/price_history.csv gets one row per product per day. A "good deal" is a price
-at least 15% below the usual one: the median of the days the product was not on
-special over the last six months, or the shop's "was" price until such a day has
-been seen. The rules follow github.com/plentysoftware/Restock.
+output/price_history.csv gets one row per product per day. Good deals are the only
+price event posted: a price at least 15% below the usual one. The usual price is
+the median of the days the product was not on special over the last six months, or
+the shop's "was" price until such a day has been seen. The rules follow
+github.com/plentysoftware/Restock.
 """
 import csv
 import json
@@ -139,22 +140,14 @@ def find_deal(item, usual):
 
 
 def alert_line(item, previous, deal):
-    """One Discord entry: a newly found deal, else a price change, else None."""
+    """The Discord entry for a newly found deal, else None."""
     new, old = item["price"], previous.get("last_price")
-    if new is None:
+    if not deal or previous.get("deal_price") == new:
         return None
-    change = f"${old:.2f} -> ${new:.2f}" if old is not None and new != old else ""
+    label, description = deal
+    change = f" (${old:.2f} -> ${new:.2f})" if old is not None and new != old else ""
     name = " ".join(filter(None, (item["brand"], item["name"], item["size"])))
-    if deal and previous.get("deal_price") != new:
-        label, description = deal
-        head = f"\U0001F525 {label}: {name}: {description}" + (f" ({change})" if change else "")
-    elif change:
-        arrow = "\U0001F53B" if new < old else "\U0001F53A"
-        special = " (special)" if item["is_on_special"] else ""
-        head = f"{arrow} {name}: {change}{special}"
-    else:
-        return None
-    return f"{head}\n<{item['link']}>"
+    return f"\U0001F525 {label}: {name}: {description}{change}\n<{item['link']}>"
 
 
 def load_watchlist(path):

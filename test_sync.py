@@ -100,12 +100,10 @@ def test_no_alert_on_first_run_or_unchanged_price(paths):
     assert check(paths, card(329607)) == []
 
 
-def test_alerts_on_price_drop_and_rise(paths):
+def test_price_changes_that_are_not_deals_are_silent(paths):
     check(paths, card(329607, 6.0))
-    [drop] = check(paths, card(329607, 4.5))
-    assert "Tim Tam" in drop and "$6.00 -> $4.50" in drop and "\U0001F53B" in drop
-    [rise] = check(paths, card(329607, 6.0))
-    assert "$4.50 -> $6.00" in rise and "\U0001F53A" in rise
+    assert check(paths, card(329607, 5.5)) == []  # small drop
+    assert check(paths, card(329607, 7.0)) == []  # rise
 
 
 @pytest.mark.parametrize("gap", [
@@ -116,7 +114,7 @@ def test_price_is_remembered_while_product_is_unavailable(paths, gap):
     paths[0].write_text(json.dumps({"products": [329607, 111111]}))
     check(paths, card(329607, 6.0), card(111111))
     assert check(paths, *gap["cards"], missing=gap.get("missing", ())) == []
-    [message] = check(paths, card(329607, 4.0), card(111111))
+    [message] = check(paths, card(329607, 4.0, was=6.0), card(111111))
     assert "$6.00 -> $4.00" in message
 
 
@@ -127,8 +125,8 @@ def test_failed_alert_is_retried_next_run(paths):
         raise OSError("discord down")
 
     with pytest.raises(OSError):
-        sync.run(*paths, notify=down, bulk=fake_bulk(card(329607, 4.0)))
-    assert len(check(paths, card(329607, 4.0))) == 1
+        sync.run(*paths, notify=down, bulk=fake_bulk(card(329607, 4.0, was=6.0)))
+    assert len(check(paths, card(329607, 4.0, was=6.0))) == 1
 
 
 def test_long_alerts_are_split_under_discord_limit():
@@ -218,12 +216,6 @@ def test_alerts_when_price_is_well_below_usual(paths, price, label, percent):
     assert f"${price:.2f}, {percent}% below usual $6.00" in message
     assert f"$6.00 -> ${price:.2f}" in message
     assert message.count("Tim Tam") == 1
-
-
-def test_small_drop_is_a_price_change_not_a_deal(paths):
-    day(paths, 0, 6.0)
-    message = day(paths, 1, 5.5)
-    assert "$6.00 -> $5.50" in message and "deal" not in message
 
 
 def test_usual_price_ignores_days_on_special(paths):
