@@ -1,0 +1,13 @@
+#!/bin/sh
+# Command line for the price tracker. Works from any folder, also through a symlink.
+self=$0
+while [ -L "$self" ]; do
+    link=$(readlink "$self")
+    case $link in
+        /*) self=$link ;;
+        *) self=$(dirname "$self")/$link ;;
+    esac
+done
+dir=$(cd "$(dirname "$self")" && pwd)
+[ $# -gt 0 ] || set -- help
+exec "$dir/.venv/bin/python" "$dir/sync.py" "$@"
