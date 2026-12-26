@@ -12,3 +12,5 @@ venv/
 /output/
 /debug/
 **/.DS_Store
+
+watchlist.json
